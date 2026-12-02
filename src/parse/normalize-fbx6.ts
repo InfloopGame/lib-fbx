@@ -153,11 +153,13 @@ function normalizeArrayDataNode(parent: AnyRecord, key: string): void {
 }
 
 function walk(node: AnyRecord): void {
-  if (!node || typeof node !== 'object') return
+  if (!node || typeof node !== 'object' || Array.isArray(node) || ArrayBuffer.isView(node)) return
   for (const key of Object.keys(node)) {
     if (ARRAY_DATA_KEYS.has(key)) normalizeArrayDataNode(node, key)
+    // `.a` / propertyList 是数值数组。继续 walk 会 Object.keys 出几十万个下标。
+    if (key === 'propertyList' || key === 'a') continue
     const child = node[key]
-    if (child && typeof child === 'object' && key !== 'propertyList') {
+    if (child && typeof child === 'object' && !ArrayBuffer.isView(child)) {
       walk(child as AnyRecord)
     }
   }

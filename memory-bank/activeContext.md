@@ -1,6 +1,6 @@
 # Active Context
 
-包名 `@infloopgame/lib-fbx`。Trusted Publisher 已绑定。0.1.2 已上架（push `v*` tag → CI stage publish → 维护者 npmjs.com 2FA 批准；发版要同步 `src/util.ts` 的 `version` 常量，`tests/index.test.ts` 会校验）。coverage include 的 `src/**/*.ts` 是未锚定 glob，会把 `tools/fbx-viewer/src` 也算进来，已在 vitest.config.ts exclude `tools/**`。仓库私有，已关掉 provenance。下游 xfileviewer 用 `^0.1.2`。
+包名 `@infloopgame/lib-fbx`。Trusted Publisher 已绑定。当前版本 **0.1.3**（0.1.2 已上架）。发版：push `v*` tag → CI stage publish → 维护者 npmjs.com 2FA 批准。发版要同步 `src/util.ts` 的 `version` 常量，`tests/index.test.ts` 会校验。coverage include 的 `src/**/*.ts` 是未锚定 glob，会把 `tools/fbx-viewer/src` 也算进来，已在 vitest.config.ts exclude `tools/**`。仓库私有，已关掉 provenance。下游 xfileviewer 用 `^0.1.2`，会吃到 0.1.3。
 
 已加入与 FBX SDK 2020.2.1 对齐的 TypeScript 场景对象层（`src/sdk/`）。parse 结果从 `FbxDocument` 改名为 `FbxParseResult`，把 `FbxDocument` / `FbxScene` / `FbxNode` 留给 SDK 类型。`buildScene(tree | FbxParseResult)` 把 parse tree 组装成 `FbxScene`。
 
@@ -76,5 +76,9 @@
 **6.x BindPose Matrix / SDK 蒙皮错位**（已修）：binary 6.x 的 `PoseNode.Matrix` 是 16 个标量 `propertyList`，没有 `.a`。`floatArray` 读空后 `makePose` 用单位矩阵兜底，`applyBindPose` 把未挂 cluster 的根骨（行秋 `Bip001`）打成 identity，子骨 Lcl 相对错误父矩阵，`boneWorld ≠ TransformLink`，skin 炸开。parse 路径的 cluster 骨不在层级里、`matrixWorld` 一直是 TransformLink，所以看起来是对的。修复：`floatArray` 认数字 `propertyList`；`normalize-fbx6` 把 `Matrix` 提升为 `.a`；缺矩阵不再写成单位阵。行秋 Body：92 骨与 TransformLink 对齐（max Δ≈2e-5），bbox / rest 顶点与 parse 一致。
 
 **6.x `ByVertice` 法线 / SDK 网格光照不一致**（已修）：FBX 6.x LayerElement 用 `ByVertice`（= 7.x `ByControlPoint`）。parse 路径按控制点取样；SDK `parseMapping` 不认这个别名，落成 `eNone` 后按多边形顶点取样。脸/眼/眉/特效 mesh 法线全错（Body 用的是 `ByPolygonVertex` 所以看起来还行）。`parseMapping` 把 `ByVertice`/`ByVertex` 映射到 `eByControlPoint`。行秋 15 个 mesh 顶点与法线与 parse 对齐。
+
+**重云模型解析加速**（binary 6100，16.77 MB，无压缩数组）：几何是一串标量 `D`/`I`（约 160 万 double + 43 万 int32），不是 `d`/`i` 数组。旧路径对每个类型码 `getString(1)`（Uint8Array + TextDecoder），再把标量推进 JS 数组，normalize 时 `Float64Array.from` 再拷一次，并 `Object.keys` 走进 `.a`。
+
+现改为：连续 ≥8 个 `D`/`I`/`F` 直接写入 `Float64Array` 并挂到 `.a`；类型码改 `getUint8`；walk 不再进入 `.a` / `propertyList`。重云 `parse` 816.83 ms → **54.01 ms**（约 15x，310 MB/s），`buildScene` 24.45 → 12.83 ms。数值序列与改前一致。短于 8 个的标量列表仍走逐条解析，避免改变短向量的 `propertyList` 形态。
 
 下一步：铺其它 fixture 的 dump 金标准；完善 ASCII/binary 解析边界测试，抬升覆盖率。

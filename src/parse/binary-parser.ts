@@ -55,11 +55,18 @@ export class BinaryParser {
 
     if (endOffset === 0) return null
 
-    const propertyList: FbxProperty[] = []
-
+    let propertyList: FbxProperty[]
+    let packed: Float64Array | undefined
     try {
-      for (let i = 0; i < numProperties; i++) {
-        propertyList.push(this.parseProperty(reader))
+      const scalars = reader.readPackedScalars(numProperties)
+      if (scalars) {
+        packed = scalars
+        propertyList = scalars as unknown as FbxProperty[]
+      } else {
+        propertyList = new Array<FbxProperty>(numProperties)
+        for (let i = 0; i < numProperties; i++) {
+          propertyList[i] = this.parseProperty(reader)
+        }
       }
     } catch {
       reader.skip(endOffset - reader.getOffset())
@@ -74,6 +81,7 @@ export class BinaryParser {
     }
 
     node.propertyList = propertyList
+    if (packed) node.a = packed
 
     const header = parseObjectHeader(propertyList)
     if (header.id !== undefined) node.id = header.id
@@ -185,34 +193,35 @@ export class BinaryParser {
   }
 
   private parseProperty(reader: BinaryReader): FbxProperty {
-    const type = reader.getString(1)
+    // 类型码是单字节 ASCII。走 getUint8，避免每个属性都 new Uint8Array + TextDecoder。
+    const type = reader.getUint8()
 
     switch (type) {
-      case 'C':
+      case 0x43: // C
         return reader.getBoolean()
-      case 'D':
+      case 0x44: // D
         return reader.getFloat64()
-      case 'F':
+      case 0x46: // F
         return reader.getFloat32()
-      case 'I':
+      case 0x49: // I
         return reader.getInt32()
-      case 'L':
+      case 0x4c: // L
         return reader.getInt64()
-      case 'R':
+      case 0x52: // R
         return reader.getArrayBuffer(reader.getUint32())
-      case 'S':
+      case 0x53: // S
         return reader.getString(reader.getUint32())
-      case 'Y':
+      case 0x59: // Y
         return reader.getInt16()
-      case 'b':
-      case 'c':
-      case 'd':
-      case 'f':
-      case 'i':
-      case 'l':
-        return this.parseArrayProperty(reader, type)
+      case 0x62: // b
+      case 0x63: // c
+      case 0x64: // d
+      case 0x66: // f
+      case 0x69: // i
+      case 0x6c: // l
+        return this.parseArrayProperty(reader, String.fromCharCode(type) as 'b' | 'c' | 'd' | 'f' | 'i' | 'l')
       default:
-        throw new FbxError('INVALID_DATA', `Unknown property type "${type}"`)
+        throw new FbxError('INVALID_DATA', `Unknown property type "${String.fromCharCode(type)}"`)
     }
   }
 

@@ -55,6 +55,40 @@ export class BinaryReader {
     return value
   }
 
+  /**
+   * FBX 6.x 常把几何数组拆成一串标量属性（每个 `D`/`I`/`F` 各占一条）。
+   * 整段都是这三种时直接写入 Float64Array；遇到其它类型则回退，调用方再逐条解析。
+   * `count < 8` 不走这里，避免把短向量从普通属性列表里拿走。
+   */
+  readPackedScalars(count: number): Float64Array | null {
+    if (count < 8) return null
+    const start = this.offset
+    const first = this.dv.getUint8(start)
+    if (first !== 0x44 && first !== 0x49 && first !== 0x46) return null
+
+    const packed = new Float64Array(count)
+    let offset = start
+    const le = this.littleEndian
+    for (let i = 0; i < count; i++) {
+      const code = this.dv.getUint8(offset)
+      offset += 1
+      if (code === 0x44) {
+        packed[i] = this.dv.getFloat64(offset, le)
+        offset += 8
+      } else if (code === 0x49) {
+        packed[i] = this.dv.getInt32(offset, le)
+        offset += 4
+      } else if (code === 0x46) {
+        packed[i] = this.dv.getFloat32(offset, le)
+        offset += 4
+      } else {
+        return null
+      }
+    }
+    this.offset = offset
+    return packed
+  }
+
   getInt16(): number {
     const value = this.dv.getInt16(this.offset, this.littleEndian)
     this.offset += 2
