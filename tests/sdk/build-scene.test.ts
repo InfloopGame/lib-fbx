@@ -45,12 +45,12 @@ describe('buildScene', () => {
     const note = node?.properties.find((p) => p.name === 'MyNote')
     const color = node?.properties.find((p) => p.name === 'HiddenColor')
     expect(note?.value).toBe('hello')
-    expect(note?.flags & FbxPropertyFlags.eUserDefined).toBeTruthy()
-    expect(color?.flags & FbxPropertyFlags.eUserDefined).toBeTruthy()
-    expect(color?.flags & FbxPropertyFlags.eHidden).toBeTruthy()
+    expect((note?.flags ?? 0) & FbxPropertyFlags.eUserDefined).toBeTruthy()
+    expect((color?.flags ?? 0) & FbxPropertyFlags.eUserDefined).toBeTruthy()
+    expect((color?.flags ?? 0) & FbxPropertyFlags.eHidden).toBeTruthy()
     expect(color?.value).toEqual([1, 0, 0])
-    expect(node?.lclTranslation?.flags & FbxPropertyFlags.eAnimatable).toBeTruthy()
-    expect(node?.lclTranslation?.flags & FbxPropertyFlags.eUserDefined).toBeFalsy()
+    expect((node?.lclTranslation?.flags ?? 0) & FbxPropertyFlags.eAnimatable).toBeTruthy()
+    expect((node?.lclTranslation?.flags ?? 0) & FbxPropertyFlags.eUserDefined).toBeFalsy()
   })
 
   it('从空 tree 得到带 RootNode 的 Scene', () => {

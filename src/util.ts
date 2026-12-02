@@ -1,6 +1,6 @@
 import type { FbxErrorCode, FbxInput } from './types'
 
-export const version = '0.1.3'
+export const version = '0.1.4'
 
 export class FbxError extends Error {
   readonly code: FbxErrorCode
