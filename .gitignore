@@ -14,3 +14,4 @@ tools/fbx-dump/build/
 tools/fbx-dump/fbx-dump.exe
 tools/fbx-dump/*.sdk.json
 tools/fbx-viewer/dist/
+/memory-bank
